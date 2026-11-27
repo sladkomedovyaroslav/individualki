@@ -1,0 +1,166 @@
+#include <iostream>
+#include <fstream>
+#include <cmath>
+#include <iomanip>
+
+using namespace std;
+
+// ======================================
+// 1. ЗАДАЁМ УРАВНЕНИЕ
+// ======================================
+
+double f(double x)
+{
+return x * x - 4;
+}
+
+// ======================================
+// 2. МЕТОД ХОРД
+// ======================================
+
+bool chord(double a, double b, double eps,
+double &root, int &iterations)
+{
+iterations = 0;
+
+if (abs(f(a)) < 1e-14)
+{
+    root = a;
+    return true;
+}
+
+if (abs(f(b)) < 1e-14)
+{
+    root = b;
+    return true;
+}
+
+if (f(a) * f(b) >= 0)
+    return false;
+
+double previousC = 0;
+bool firstStep = true;
+
+const int maxIterations = 100000;
+
+while (iterations < maxIterations)
+{
+    // Вычисляем точку пересечения хорды с осью X
+    double c = a - f(a) * (b - a) / (f(b) - f(a));
+
+    iterations++;
+
+    double fc = f(c);
+
+    // Проверяем, найден ли корень
+    if (abs(fc) < 1e-14)
+    {
+        root = c;
+        return true;
+    }
+
+    // Сохраняем половину с корнем
+    if (f(a) * fc < 0)
+    {
+        b = c;
+    }
+    else
+    {
+        a = c;
+    }
+
+    // Проверяем точность двух соседних приближений
+    if (!firstStep && abs(c - previousC) <= eps)
+    {
+        root = c;
+        return true;
+    }
+
+    previousC = c;
+    firstStep = false;
+}
+
+root = previousC;
+return false;
+}
+
+// ======================================
+// 3. ОСНОВНАЯ ПРОГРАММА
+// ======================================
+
+int main()
+{
+setlocale(LC_ALL, "Russian");
+
+ifstream fin("C:/Users/Home-pc/Desktop/input.txt");
+
+if (!fin)
+{
+    cout << "Ошибка открытия файла!" << endl;
+    return 1;
+}
+
+int n;
+fin >> n;
+
+if (n <= 0 || n > 100)
+{
+    cout << "Некорректное количество отрезков!" << endl;
+    return 1;
+}
+
+double intervals[100][2];
+
+for (int i = 0; i < n; i++)
+{
+    fin >> intervals[i][0] >> intervals[i][1];
+}
+
+double eps;
+fin >> eps;
+
+fin.close();
+
+if (eps <= 0 || eps >= 1)
+{
+    cout << "Некорректная точность!" << endl;
+    return 1;
+}
+
+cout << fixed << setprecision(8);
+
+cout << "Метод хорд" << endl;
+
+for (int i = 0; i < n; i++)
+{
+    double a = intervals[i][0];
+    double b = intervals[i][1];
+
+    if (a >= b)
+    {
+        cout << "Некорректный отрезок!" << endl;
+        continue;
+    }
+
+    double root;
+    int iterations;
+
+    cout << "\nОтрезок [" << a << "; " << b << "]" << endl;
+
+    if (!chord(a, b, eps, root, iterations))
+    {
+        cout << "Не удалось найти корень с заданной точностью."
+             << endl;
+        continue;
+    }
+
+    cout << "Найденный корень: " << root << endl;
+
+    cout << "Значение функции: " << f(root) << endl;
+
+    cout << "Количество итераций: "
+         << iterations << endl;
+}
+
+return 0;
+}

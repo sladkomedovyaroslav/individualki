@@ -1,0 +1,139 @@
+
+#include <iostream>
+#include <fstream>
+#include <cmath>
+#include <iomanip>
+
+using namespace std;
+
+// ======================================
+// 1. ЗАДАЁМ УРАВНЕНИЕ
+// ======================================
+
+double f(double x)
+{
+return x * x - 4;
+}
+
+// ======================================
+// 2. МЕТОД ДИХОТОМИИ
+// ======================================
+
+double dichotomy(double a, double b, double eps, int &iterations)
+{
+iterations = 0;
+
+if (abs(f(a)) < 1e-14)
+    return a;
+
+if (abs(f(b)) < 1e-14)
+    return b;
+
+if (f(a) * f(b) >= 0)
+    return NAN;
+
+while ((b - a) / 2.0 > eps)
+{
+    double c = (a + b) / 2.0;
+
+    if (abs(f(c)) < 1e-14)
+        return c;
+
+    if (f(a) * f(c) < 0)
+    {
+        b = c;
+    }
+    else
+    {
+        a = c;
+    }
+
+    iterations++;
+}
+
+return (a + b) / 2.0;
+}
+
+// ======================================
+// 3. ОСНОВНАЯ ПРОГРАММА
+// ======================================
+
+int main()
+{
+setlocale(LC_ALL, "Russian");
+
+ifstream fin("C:/Users/Home-pc/Desktop/input.txt");
+
+if (!fin)
+{
+    cout << "Ошибка открытия файла!" << endl;
+    return 1;
+}
+
+int n;
+fin >> n;
+
+if (n <= 0)
+{
+    cout << "Некорректное количество отрезков!" << endl;
+    return 1;
+}
+
+double eps;
+
+cout << fixed << setprecision(8);
+
+double a, b;
+
+double intervals[100][2];
+
+for (int i = 0; i < n; i++)
+{
+    fin >> intervals[i][0] >> intervals[i][1];
+}
+
+fin >> eps;
+fin.close();
+
+if (eps <= 0 || eps >= 1)
+{
+    cout << "Некорректная точность!" << endl;
+    return 1;
+}
+
+cout << "Метод дихотомии" << endl;
+
+for (int i = 0; i < n; i++)
+{
+    a = intervals[i][0];
+    b = intervals[i][1];
+
+    if (a >= b)
+    {
+        cout << "Некорректный отрезок!" << endl;
+        continue;
+    }
+
+    if (f(a) * f(b) > 0)
+    {
+        cout << "На отрезке [" << a << "; " << b
+             << "] условие метода не выполняется." << endl;
+        continue;
+    }
+
+    int iterations;
+
+    double root = dichotomy(a, b, eps, iterations);
+
+    cout << "\nОтрезок [" << a << "; " << b << "]" << endl;
+
+    cout << "Найденный корень: " << root << endl;
+
+    cout << "Значение функции: " << f(root) << endl;
+
+    cout << "Количество итераций: "
+         << iterations << endl;
+}
+
+return 0;
+}
