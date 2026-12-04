@@ -1,0 +1,309 @@
+
+#include <iostream>
+#include <fstream>
+#include <cmath>
+#include <iomanip>
+#include <vector>
+
+using namespace std;
+
+// ======================================
+// 1. ЗАДАЁМ УРАВНЕНИЕ
+// ======================================
+
+double f(double x)
+{
+    return x * x - 4;
+}
+
+// ======================================
+// 2. МЕТОД ХОРД
+// ======================================
+
+bool chord(double a, double b, double eps,
+    double& root, int& iterations)
+{
+    iterations = 0;
+
+    if (abs(f(a)) < 1e-14)
+    {
+        root = a;
+        return true;
+    }
+
+    if (abs(f(b)) < 1e-14)
+    {
+        root = b;
+        return true;
+    }
+
+    if (f(a) * f(b) >= 0)
+        return false;
+
+    double previousC = 0;
+    bool firstStep = true;
+
+    const int maxIterations = 100000;
+
+    while (iterations < maxIterations)
+    {
+        double fa = f(a);
+        double fb = f(b);
+
+        // Формула метода хорд
+        double c = a - fa * (b - a) / (fb - fa);
+
+        iterations++;
+
+        double fc = f(c);
+
+        // Проверка точности по значению функции
+        if (abs(fc) < 1e-14)
+        {
+            root = c;
+            return true;
+        }
+
+        // Сужение отрезка локализации
+        if (fa * fc < 0)
+            b = c;
+        else
+            a = c;
+
+        // Проверка точности приближения
+        if (!firstStep && abs(c - previousC) <= eps)
+        {
+            root = c;
+            return true;
+        }
+
+        previousC = c;
+        firstStep = false;
+    }
+
+    root = previousC;
+    return false;
+}
+
+// ======================================
+// 3. ПРОВЕРКА НА ПОВТОРНЫЕ КОРНИ
+// ======================================
+
+bool alreadyExists(const vector<double>& roots,
+    double x, double eps)
+{
+    for (double r : roots)
+    {
+        if (abs(r - x) <= eps * 10)
+            return true;
+    }
+
+    return false;
+}
+
+// ======================================
+// 4. АВТОМАТИЧЕСКАЯ ЛОКАЛИЗАЦИЯ
+// ======================================
+
+void findRoots(double a, double b, double eps)
+{
+    const int subdivisions = 10000;
+
+    double h = (b - a) / subdivisions;
+
+    vector<pair<double, double>> intervals;
+    vector<double> roots;
+
+    cout << "\n====================================\n";
+    cout << "ЭТАП 1. ЛОКАЛИЗАЦИЯ КОРНЕЙ\n";
+    cout << "====================================\n";
+
+    // Разбиение исходного отрезка
+
+    for (int i = 0; i < subdivisions; i++)
+    {
+        double x1 = a + i * h;
+        double x2 = a + (i + 1) * h;
+
+        double f1 = f(x1);
+        double f2 = f(x2);
+
+        // Корень непосредственно в узле разбиения
+        if (abs(f1) < 1e-12)
+        {
+            if (!alreadyExists(roots, x1, eps))
+                roots.push_back(x1);
+        }
+
+        // Проверка смены знака
+        if (f1 * f2 < 0)
+        {
+            intervals.push_back({ x1, x2 });
+        }
+    }
+
+    // Проверка последней точки
+    if (abs(f(b)) < 1e-12)
+    {
+        if (!alreadyExists(roots, b, eps))
+            roots.push_back(b);
+    }
+
+    cout << "Исходный отрезок: ["
+        << a << "; " << b << "]\n";
+
+    cout << "Количество найденных отрезков локализации: "
+        << intervals.size() << endl;
+
+    for (int i = 0; i < intervals.size(); i++)
+    {
+        cout << "Отрезок " << i + 1 << ": ["
+            << intervals[i].first << "; "
+            << intervals[i].second << "]\n";
+    }
+
+    // ======================================
+    // 5. ВЫЧИСЛЕНИЕ КОРНЕЙ МЕТОДОМ ХОРД
+    // ======================================
+
+    cout << "\n====================================\n";
+    cout << "ЭТАП 2. МЕТОД ХОРД\n";
+    cout << "====================================\n";
+
+    int number = 0;
+
+    for (int i = 0; i < intervals.size(); i++)
+    {
+        double root;
+        int iterations;
+
+        double left = intervals[i].first;
+        double right = intervals[i].second;
+
+        if (chord(left, right, eps, root, iterations))
+        {
+            if (!alreadyExists(roots, root, eps))
+                roots.push_back(root);
+
+            number++;
+
+            cout << "\nКорень №" << number << endl;
+
+            cout << "Отрезок локализации: ["
+                << left << "; " << right << "]\n";
+
+            cout << "Значение корня: "
+                << root << endl;
+
+            cout << "Значение функции: "
+                << f(root) << endl;
+
+            cout << "Количество итераций: "
+                << iterations << endl;
+        }
+    }
+
+    // ======================================
+    // 6. ВЫВОД КОРНЕЙ В УЗЛАХ РАЗБИЕНИЯ
+    // ======================================
+
+    for (double root : roots)
+    {
+        bool printed = false;
+
+        for (const auto& interval : intervals)
+        {
+            if (root >= interval.first &&
+                root <= interval.second)
+            {
+                printed = true;
+                break;
+            }
+        }
+
+        if (!printed)
+        {
+            number++;
+
+            cout << "\nКорень №" << number << endl;
+
+            cout << "Значение корня: "
+                << root << endl;
+
+            cout << "Значение функции: "
+                << f(root) << endl;
+
+            cout << "Количество итераций: 0\n";
+        }
+    }
+
+    // ======================================
+    // 7. ИТОГОВЫЙ СПИСОК КОРНЕЙ
+    // ======================================
+
+    cout << "\n====================================\n";
+    cout << "ИТОГОВЫЕ НАЙДЕННЫЕ КОРНИ:\n";
+    cout << "====================================\n";
+
+    if (number == 0)
+    {
+        cout << "На заданном отрезке корни не найдены.\n";
+    }
+    else
+    {
+        for (int i = 0; i < roots.size(); i++)
+        {
+            cout << "x" << i + 1 << " = "
+                << roots[i] << endl;
+        }
+
+        cout << "\nВсего найдено корней: "
+            << number << endl;
+    }
+}
+
+// ======================================
+// 8. ОСНОВНАЯ ПРОГРАММА
+// ======================================
+
+int main()
+{
+    setlocale(LC_ALL, "Russian");
+
+    ifstream fin("input.txt");
+
+    if (!fin)
+    {
+        cout << "Ошибка открытия файла!" << endl;
+        return 1;
+    }
+
+    double a, b, eps;
+
+    fin >> a >> b >> eps;
+
+    fin.close();
+
+    // Проверка исходного отрезка
+    if (a >= b)
+    {
+        cout << "Некорректный исходный отрезок!" << endl;
+        return 1;
+    }
+
+    // Проверка точности
+    if (eps <= 0 || eps >= 1)
+    {
+        cout << "Некорректная точность!" << endl;
+        return 1;
+    }
+
+    cout << fixed << setprecision(8);
+
+    cout << "ПОИСК КОРНЕЙ УРАВНЕНИЯ\n";
+    cout << "Метод хорд с автоматической локализацией\n";
+
+    findRoots(a, b, eps);
+
+    return 0;
+}
