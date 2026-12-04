@@ -1,0 +1,381 @@
+
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <cmath>
+#include <iomanip>
+#include <algorithm>
+
+using namespace std;
+
+using ld = long double;
+
+// ==========================================
+// 1. КЛАСС АВТОМАТИЧЕСКОГО ДИФФЕРЕНЦИРОВАНИЯ
+// ==========================================
+
+struct Dual
+{
+    ld value; // Значение функции
+    ld dx;    // Производная по x
+    ld dy;    // Производная по y
+
+    Dual(ld v = 0, ld a = 0, ld b = 0)
+    {
+        value = v;
+        dx = a;
+        dy = b;
+    }
+};
+
+// Сложение
+Dual operator+(Dual a, Dual b)
+{
+    return Dual(
+        a.value + b.value,
+        a.dx + b.dx,
+        a.dy + b.dy
+    );
+}
+
+// Вычитание
+Dual operator-(Dual a, Dual b)
+{
+    return Dual(
+        a.value - b.value,
+        a.dx - b.dx,
+        a.dy - b.dy
+    );
+}
+
+// Умножение
+Dual operator*(Dual a, Dual b)
+{
+    return Dual(
+        a.value * b.value,
+        a.dx * b.value + a.value * b.dx,
+        a.dy * b.value + a.value * b.dy
+    );
+}
+
+// Деление
+Dual operator/(Dual a, Dual b)
+{
+    ld denominator = b.value * b.value;
+
+    return Dual(
+        a.value / b.value,
+        (a.dx * b.value - a.value * b.dx) / denominator,
+        (a.dy * b.value - a.value * b.dy) / denominator
+    );
+}
+
+// Унарный минус
+Dual operator-(Dual a)
+{
+    return Dual(-a.value, -a.dx, -a.dy);
+}
+
+// Синус
+Dual sin(Dual a)
+{
+    return Dual(
+        sinl(a.value),
+        cosl(a.value) * a.dx,
+        cosl(a.value) * a.dy
+    );
+}
+
+// Косинус
+Dual cos(Dual a)
+{
+    return Dual(
+        cosl(a.value),
+        -sinl(a.value) * a.dx,
+        -sinl(a.value) * a.dy
+    );
+}
+
+// Экспонента
+Dual exp(Dual a)
+{
+    ld v = expl(a.value);
+
+    return Dual(v, v * a.dx, v * a.dy);
+}
+
+// Натуральный логарифм
+Dual log(Dual a)
+{
+    return Dual(
+        logl(a.value),
+        a.dx / a.value,
+        a.dy / a.value
+    );
+}
+
+// Квадратный корень
+Dual sqrt(Dual a)
+{
+    ld v = sqrtl(a.value);
+
+    return Dual(
+        v,
+        a.dx / (2 * v),
+        a.dy / (2 * v)
+    );
+}
+
+// Возведение в целую степень
+Dual pow(Dual a, int n)
+{
+    if (n == 0)
+        return Dual(1);
+
+    if (n < 0)
+        return Dual(1) / pow(a, -n);
+
+    ld v = powl(a.value, n);
+    ld derivative = n * powl(a.value, n - 1);
+
+    return Dual(
+        v,
+        derivative * a.dx,
+        derivative * a.dy
+    );
+}
+
+// ==========================================
+// 2. ЗАДАНИЕ СИСТЕМЫ УРАВНЕНИЙ
+// МЕНЯТЬ НУЖНО ТОЛЬКО ЭТУ ФУНКЦИЮ
+// ==========================================
+
+template <typename T>
+vector<T> F(T x, T y)
+{
+    return
+    {
+        x * x + y * y - 4,
+        x - y
+    };
+}
+
+// ==========================================
+// 3. ВЫЧИСЛЕНИЕ МАТРИЦЫ ЯКОБИ
+// АВТОМАТИЧЕСКОЕ ДИФФЕРЕНЦИРОВАНИЕ
+// ==========================================
+
+vector<vector<ld>> Jacobian(ld x, ld y)
+{
+    Dual X(x, 1, 0);
+    Dual Y(y, 0, 1);
+
+    vector<Dual> result = F(X, Y);
+
+    vector<vector<ld>> J(2, vector<ld>(2));
+
+    for (int i = 0; i < 2; i++)
+    {
+        J[i][0] = result[i].dx;
+        J[i][1] = result[i].dy;
+    }
+
+    return J;
+}
+
+// ==========================================
+// 4. ВЫЧИСЛЕНИЕ ЗНАЧЕНИЙ ФУНКЦИЙ
+// ==========================================
+
+vector<ld> calculateF(ld x, ld y)
+{
+    vector<Dual> result = F(Dual(x), Dual(y));
+
+    return
+    {
+        result[0].value,
+        result[1].value
+    };
+}
+
+// ==========================================
+// 5. РЕШЕНИЕ СИСТЕМЫ 2x2 МЕТОДОМ ГАУССА
+// ==========================================
+
+bool Gauss(
+    vector<vector<ld>> A,
+    vector<ld> b,
+    vector<ld>& p
+)
+{
+    const ld EPS = 1e-18L;
+
+    // Выбор главного элемента
+    if (fabsl(A[1][0]) > fabsl(A[0][0]))
+    {
+        swap(A[0], A[1]);
+        swap(b[0], b[1]);
+    }
+
+    if (fabsl(A[0][0]) < EPS)
+        return false;
+
+    // Прямой ход
+    ld factor = A[1][0] / A[0][0];
+
+    A[1][1] -= factor * A[0][1];
+    b[1] -= factor * b[0];
+
+    if (fabsl(A[1][1]) < EPS)
+        return false;
+
+    // Обратный ход
+    p.resize(2);
+
+    p[1] = b[1] / A[1][1];
+
+    p[0] = (b[0] - A[0][1] * p[1]) / A[0][0];
+
+    return true;
+}
+
+// ==========================================
+// 6. НОРМА ВЕКТОРА
+// ==========================================
+
+ld Norm(vector<ld> v)
+{
+    ld result = 0;
+
+    for (ld value : v)
+        result = max(result, fabsl(value));
+
+    return result;
+}
+
+// ==========================================
+// 7. КАНОНИЧЕСКИЙ МЕТОД НЬЮТОНА
+// ==========================================
+
+void Newton(ld x, ld y, ld eps, int maxIterations)
+{
+    cout << fixed << setprecision(10);
+
+    cout << "\n====================================\n";
+    cout << "       METOD NYUTONA\n";
+    cout << "====================================\n";
+
+    cout << "\nNachalnoe priblizhenie:\n";
+    cout << "x = " << x << "\n";
+    cout << "y = " << y << "\n";
+
+    for (int k = 0; k < maxIterations; k++)
+    {
+        // Вычисляем F(x, y)
+        vector<ld> f = calculateF(x, y);
+
+        // Автоматически вычисляем матрицу Якоби
+        vector<vector<ld>> J = Jacobian(x, y);
+
+        // Формируем правую часть J * p = -F
+        vector<ld> b =
+        {
+            -f[0],
+            -f[1]
+        };
+
+        // Решаем линейную систему
+        vector<ld> p;
+
+        if (!Gauss(J, b, p))
+        {
+            cout << "\nOshibka: matrica Yakobi vyrozhdena!\n";
+            return;
+        }
+
+        // Новое приближение
+        ld newX = x + p[0];
+        ld newY = y + p[1];
+
+        // Вычисляем невязку
+        vector<ld> newF = calculateF(newX, newY);
+
+        ld correction = max(fabsl(p[0]), fabsl(p[1]));
+        ld residual = Norm(newF);
+
+        cout << "\n------------------------------------\n";
+        cout << "Iteraciya: " << k + 1 << "\n";
+
+        cout << "x = " << newX << "\n";
+        cout << "y = " << newY << "\n";
+
+        cout << "Popravka = " << correction << "\n";
+        cout << "Nevyazka = " << residual << "\n";
+
+        // Проверка точности
+        ld xNorm = max(fabsl(newX), fabsl(newY));
+
+        if (correction <= eps * (1 + xNorm) &&
+            residual <= eps)
+        {
+            cout << "\n====================================\n";
+            cout << "RESHENIE NAIDENO!\n";
+            cout << "====================================\n";
+
+            cout << "x = " << newX << "\n";
+            cout << "y = " << newY << "\n";
+
+            cout << "Kolichestvo iteracii: "
+                 << k + 1 << "\n";
+
+            cout << "Nevyazka: " << residual << "\n";
+
+            return;
+        }
+
+        x = newX;
+        y = newY;
+    }
+
+    cout << "\nDostignuto maksimalnoe chislo iteracii.\n";
+
+    cout << "Poslednee priblizhenie:\n";
+    cout << "x = " << x << "\n";
+    cout << "y = " << y << "\n";
+}
+
+// ==========================================
+// 8. GLAVNAYA FUNKCIYA
+// ==========================================
+
+int main()
+{
+    ifstream input("input.txt");
+
+    if (!input.is_open())
+    {
+        cout << "Oshibka: ne udalos otkryt input.txt\n";
+        return 1;
+    }
+
+    ld x0, y0, eps;
+    int maxIterations;
+
+    // Считывание начальных данных
+    input >> x0 >> y0;
+    input >> eps;
+    input >> maxIterations;
+
+    if (!input || eps <= 0 || maxIterations <= 0)
+    {
+        cout << "Oshibka vhodnyh dannyh!\n";
+        return 1;
+    }
+
+    input.close();
+
+    // Запуск метода Ньютона
+    Newton(x0, y0, eps, maxIterations);
+
+    return 0;
+}
